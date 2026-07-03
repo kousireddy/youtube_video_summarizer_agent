@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube Video Summarizer Agent</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="style.css">
+    <!-- Marked.js (Markdown parser) -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- YouTube IFrame API -->
+    <script src="https://www.youtube.com/iframe_api"></script>
+</head>
+<body>
+    <!-- Background glow elements -->
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <div class="logo-icon">
+                    <i class="fa-brands fa-youtube play-icon"></i>
+                    <i class="fa-solid fa-brain brain-overlay"></i>
+                </div>
+                <h1>YT Summarizer <span>Agent</span></h1>
+            </div>
+            
+            <div class="api-key-container">
+                <div class="input-group-api">
+                    <i class="fa-solid fa-key key-icon"></i>
+                    <input type="password" id="groq-key-input" placeholder="Enter Groq API Key (Optional)...">
+                    <button id="save-key-btn" title="Save API Key to browser storage">
+                        <i class="fa-solid fa-save"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Input Section -->
+        <section class="url-input-section card">
+            <div class="input-wrapper">
+                <i class="fa-solid fa-link link-icon"></i>
+                <input type="text" id="youtube-url-input" placeholder="Paste YouTube URL here (e.g. https://www.youtube.com/watch?v=...)">
+                <button id="summarize-btn">
+                    <span>Summarize Video</span>
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                </button>
+            </div>
+            <div id="api-warning-banner" class="warning-banner hidden">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <span>Please enter a Groq API Key in the top right or configure `GROQ_API_KEY` on the backend server.</span>
+            </div>
+        </section>
+
+        <!-- Loading State Indicator -->
+        <div id="global-loader" class="loader-container hidden">
+            <div class="spinner"></div>
+            <h3 id="loader-status">Fetching transcript...</h3>
+            <p id="loader-substatus">Analyzing video content and structure</p>
+        </div>
+
+        <!-- Dashboard Area (Grid Layout) -->
+        <main id="dashboard" class="dashboard-grid hidden">
+            
+            <!-- Left Pane: Video Details, Player, Summary -->
+            <div class="left-pane">
+                
+                <!-- Video Metadata Card -->
+                <div class="video-info-card card">
+                    <div class="player-wrapper">
+                        <div id="yt-player"></div>
+                    </div>
+                    <div class="video-details">
+                        <h2 id="video-title">Video Title</h2>
+                        <div class="video-meta">
+                            <span class="meta-item"><i class="fa-solid fa-user-astronaut"></i> <span id="video-author">Channel Name</span></span>
+                            <span class="meta-item"><i class="fa-solid fa-clock"></i> <span id="video-duration">00:00</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Summary Tabs / Content Card -->
+                <div class="summary-card card">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-file-lines"></i> AI Generated Summary</h3>
+                        <button id="copy-summary-btn" class="icon-btn" title="Copy Summary to Clipboard">
+                            <i class="fa-solid fa-copy"></i>
+                        </button>
+                    </div>
+                    <div class="card-body scrollable markdown-body" id="summary-content">
+                        <!-- Summary HTML rendered from markdown goes here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Pane: Interactive RAG QA Chat -->
+            <div class="right-pane">
+                <div class="chat-card card">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-comments"></i> Ask the Video</h3>
+                        <div class="chat-status">
+                            <span class="status-dot green"></span>
+                            <span>RAG Active</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Messages Container -->
+                    <div class="chat-messages scrollable" id="chat-messages-container">
+                        <!-- Welcome message -->
+                        <div class="message system-message">
+                            <div class="message-icon"><i class="fa-solid fa-robot"></i></div>
+                            <div class="message-content">
+                                <p>Hi! I've loaded and analyzed the video transcript. You can ask me any question about the video content, and I will search the transcript and answer you with relevant timestamps.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Chat Input -->
+                    <div class="chat-input-wrapper">
+                        <input type="text" id="chat-input" placeholder="What is the main point of...?">
+                        <button id="chat-send-btn">
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+        
+        <!-- Empty/Placeholder State -->
+        <div id="empty-state" class="empty-state-container">
+            <div class="empty-state-icon">
+                <i class="fa-solid fa-film"></i>
+            </div>
+            <h2>No Video Loaded</h2>
+            <p>Paste a YouTube URL above and click "Summarize Video" to generate a summary and start asking questions.</p>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="toast hidden">
+        <i class="fa-solid fa-circle-check toast-icon"></i>
+        <span id="toast-message">Action completed successfully.</span>
+    </div>
+
+    <!-- Main JavaScript App -->
+    <script src="app.js"></script>
+</body>
+</html>
